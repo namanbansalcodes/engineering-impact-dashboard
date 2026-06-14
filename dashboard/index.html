@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>PostHog · Engineering Impact — last 90 days</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,650&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f3f1ea; --card:#fbfaf6; --card2:#f4f2ea; --line:#e2ddd0; --line2:#ece8dc;
+    --ink:#211f1a; --ink2:#4b4639; --mut:#857e6d; --mut2:#a8a08c;
+    --green:#1c7a56; --green2:#15634a; --green-soft:#d9e8df; --green-tint:rgba(28,122,86,.07);
+    --amber:#b07208; --amber-soft:#f1e2c2; --amber-tint:rgba(176,114,8,.08);
+    --neutral-tint:rgba(120,112,95,.05);
+    --serif:"Fraunces",Georgia,serif; --sans:"Hanken Grotesk",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+    --shadow:0 1px 2px rgba(40,34,20,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--paper);color:var(--ink);font:15.5px/1.46 var(--sans);
+       display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased;
+       background-image:radial-gradient(circle at 18% 0%,rgba(28,122,86,.04),transparent 45%),radial-gradient(circle at 92% 110%,rgba(176,114,8,.05),transparent 40%)}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  /* header */
+  .head{display:flex;align-items:center;gap:22px;padding:13px 24px;background:var(--card);border-bottom:1px solid var(--line);position:relative}
+  .head::after{content:"";position:absolute;left:0;bottom:-1px;width:100%;height:2px;background:linear-gradient(90deg,var(--green),var(--amber) 60%,transparent)}
+  .brand{display:flex;flex-direction:column;gap:0}
+  .head h1{font-family:var(--serif);font-size:24px;margin:0;font-weight:600;letter-spacing:-.3px;line-height:1.05}
+  .head .tag{font-size:11px;color:var(--mut);font-weight:600;letter-spacing:1.4px;text-transform:uppercase;margin-top:2px}
+  .head .formula{font-size:14px;color:var(--mut);flex:1;min-width:0;line-height:1.55;max-width:none}
+  .head .formula b{color:var(--ink2);font-weight:600}
+  .head .formula .g{color:var(--green2);font-weight:600}
+  .pills{display:flex;gap:9px}
+  .pill{font-family:var(--mono);font-size:10.5px;color:var(--mut);background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 13px;white-space:nowrap;text-align:center;text-transform:uppercase;letter-spacing:.5px}
+  .pill b{font-family:var(--serif);color:var(--ink);font-weight:600;font-size:20px;display:block;letter-spacing:0;margin-bottom:2px}
+  /* grid */
+  .grid{flex:1;display:grid;grid-template-columns:1.06fr 1fr;grid-template-rows:1fr 1fr;gap:13px;padding:13px;min-height:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 17px;display:flex;flex-direction:column;min-height:0;min-width:0;box-shadow:var(--shadow);
+        opacity:0;animation:rise .5s cubic-bezier(.2,.7,.2,1) forwards}
+  .card:nth-child(1){animation-delay:.04s}.card:nth-child(2){animation-delay:.10s}
+  .card:nth-child(3){animation-delay:.16s}.card:nth-child(4){animation-delay:.22s}
+  @keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+  .card h2{margin:0;font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:-.1px;color:var(--ink)}
+  .card .sub{font-size:12px;color:var(--mut);margin:3px 0 9px;line-height:1.45}
+  .fill{flex:1;min-height:0;position:relative}
+  svg{width:100%;height:100%;display:block}
+  #scatter{cursor:grab;touch-action:none}
+  #scatter:active{cursor:grabbing}
+  #scatter .dot{cursor:pointer}
+  .resetbtn{fill:var(--green2);font-size:10.5px;font-weight:700;font-family:var(--sans);letter-spacing:.3px;cursor:pointer;text-transform:uppercase}
+  .resetbtn:hover{fill:var(--ink)}
+  .axlab{fill:var(--mut);font-size:11px;font-weight:600;font-family:var(--sans);letter-spacing:.3px;text-transform:uppercase}
+  .ticktx{fill:var(--mut2);font-size:9.5px;font-family:var(--mono)}
+  .grln{stroke:var(--line2)}
+  .qlab{fill:var(--mut2);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;font-family:var(--sans)}
+  .qsep{stroke:#cfc9ba;stroke-dasharray:2 4}
+  .dot{cursor:pointer}
+  .dotlab{fill:var(--ink);font-size:11.5px;font-weight:700;pointer-events:none;font-family:var(--sans)}
+  .dotlab.bg{stroke:var(--card);stroke-width:3.5px;paint-order:stroke}
+  /* leaderboard ledger */
+  .lbwrap{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;margin:0 -5px}
+  table{border-collapse:collapse;width:100%;font-size:13px;table-layout:fixed}
+  thead th{position:sticky;top:0;background:var(--card);color:var(--mut);font-weight:700;text-align:right;
+           padding:0 8px 6px;border-bottom:1.5px solid var(--line);font-size:10px;letter-spacing:.4px;text-transform:uppercase;vertical-align:bottom;font-family:var(--sans)}
+  thead th.l{text-align:left}
+  tbody td{padding:6px 8px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap;color:var(--ink2)}
+  tbody td.l{text-align:left}
+  tbody tr{cursor:pointer;transition:background .08s}
+  tbody tr:hover{background:var(--card2)}
+  tbody tr.sel{background:var(--green-tint);box-shadow:inset 2px 0 0 var(--green)}
+  tbody tr.sel td{color:var(--ink)}
+  .rk{color:var(--mut2);font-family:var(--mono);font-size:12px}
+  .rk.top{color:var(--amber);font-weight:600}
+  .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .imp{font-weight:600;color:var(--green2)}
+  .muted{color:var(--mut2)}
+  col.c-rk{width:30px}col.c-nm{width:auto}col.c-n{width:13%}col.c-imp{width:15%}
+  /* histogram */
+  /* evidence */
+  #detail{overflow:hidden}
+  .det h3{margin:0 0 6px;font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:-.3px;display:flex;align-items:baseline;gap:10px}
+  .det h3 .rnk{font-family:var(--mono);font-size:15px;color:var(--amber);font-weight:600}
+  .det h3 .arche{margin-left:auto;font-family:var(--sans);font-size:10.5px;font-weight:700;color:var(--green2);background:var(--green-soft);border-radius:20px;padding:4px 12px;letter-spacing:.5px;text-transform:uppercase;align-self:center}
+  .summary{font-size:13.5px;color:var(--ink2);line-height:1.5;margin:0 0 12px}
+  .summary b{font-family:var(--mono);font-weight:600}
+  .summary .g{color:var(--green2)}
+  .lblrow{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .lbl{font-size:10.5px;font-weight:700;color:var(--mut);letter-spacing:.6px;text-transform:uppercase}
+  .sortctl{display:inline-flex;gap:0;align-items:center;font-size:10px;color:var(--mut2);text-transform:uppercase;letter-spacing:.4px}
+  .sortctl .lab{margin-right:7px}
+  .sortbtn{font-size:10.5px;font-weight:700;color:var(--mut);background:var(--card2);border:1px solid var(--line);padding:4px 10px;cursor:pointer;user-select:none;letter-spacing:.3px}
+  .sortbtn:first-of-type{border-radius:7px 0 0 7px;border-right:0}
+  .sortbtn:last-of-type{border-radius:0 7px 7px 0}
+  .sortbtn:hover{color:var(--ink2)}
+  .sortbtn.on{color:var(--card);background:var(--green2);border-color:var(--green2)}
+  .frow{display:flex;align-items:center;gap:11px;padding:6px 0}
+  .frow .fn{flex:1;min-width:0}
+  .frow .fn .f1{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .frow .fn .f2{font-size:11px;color:var(--mut);margin-top:2px;letter-spacing:.1px}
+  .frow .fn .f2 .hot{color:var(--green2);font-weight:600}
+  .frow .r{display:flex;align-items:center;gap:9px;width:170px;justify-content:flex-end}
+  .fbar{height:6px;border-radius:3px;background:var(--green);opacity:.55}
+  .frow .v{width:82px;text-align:right;color:var(--ink2);font-size:12px;font-family:var(--mono)}
+  .frow .v b{color:var(--ink);font-weight:600}
+  .frow .v.hot b{color:var(--green2)}
+  .tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:9px;
+       padding:9px 12px;font-size:11px;color:var(--ink);opacity:0;transition:opacity .08s;z-index:9;max-width:255px;box-shadow:0 8px 24px rgba(40,34,20,.16)}
+  .tip b{font-family:var(--mono);font-weight:600}
+  .tip .nmt{font-family:var(--serif);font-size:13px;font-weight:600;display:block;margin-bottom:2px}
+  .foot{font-size:10.5px;color:var(--mut);padding:7px 24px;border-top:1px solid var(--line);background:var(--card);line-height:1.5}
+  .foot b{color:var(--ink2);font-weight:600}
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand"><h1>Engineering Impact</h1><span class="tag">PostHog · trailing 90 days</span></div>
+    <div class="formula">Each engineer ranked by how much <b>lasting, central code</b> they authored: lines still alive in today's codebase (<span class="g">surviving lines</span>), each weighted by how many other files depend on the file it lives in (<b>centrality</b> — afferent coupling). Built only from git history; commits and lines written are context, never the score.</div>
+    <div class="pills"><span class="pill" id="p1"></span><span class="pill" id="p2"></span><span class="pill" id="p3"></span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Developer Impact Distribution</h2>
+      <div class="sub">Centrality of their code (x) against surviving lines (y); bubble size = impact. Median lines split the field — the upper-right quadrant, central and long-lived, is the highest impact. Scroll to zoom, drag to pan.</div>
+      <div class="fill"><svg id="scatter"></svg></div>
+    </div>
+
+    <div class="card">
+      <h2>Leaderboard</h2>
+      <div class="sub">Click a row or dot to inspect the work behind the score. <i>Written</i> &amp; <i>pull requests</i> are shown for context only.</div>
+      <div class="lbwrap"><table id="lb"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>Impact distribution</h2>
+      <div class="sub">Impact is steeply concentrated — most contributors sit near zero; the top few stand far out on the tail (gold).</div>
+      <div class="fill"><svg id="hist"></svg></div>
+    </div>
+
+    <div class="card det">
+      <h2>Evidence — why they rank here</h2>
+      <div class="sub">The real code behind the score — check any finding by eye.</div>
+      <div class="fill" id="detail"></div>
+    </div>
+  </div>
+  <div class="foot" id="foot"></div>
+  <div class="tip" id="tip"></div>
+
+<script src="dashboard_data.js"></script>
+<script>
+const D=window.DATA, R=D.rows;
+let sel=R[0].id, fileSort='central';
+function setSort(k){fileSort=k;detail();}
+const byId=id=>R.find(r=>r.id===id);
+const fmt=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':(''+Math.round(n));
+const comma=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const first=n=>n.split(' ')[0];
+const median=a=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
+const NS="http://www.w3.org/2000/svg";
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+const tip=document.getElementById('tip');
+const showTip=(h,x,y)=>{tip.innerHTML=h;tip.style.left=(x+15)+'px';tip.style.top=(y+15)+'px';tip.style.opacity=1;};
+const hideTip=()=>tip.style.opacity=0;
+
+(()=>{
+  document.getElementById('p1').innerHTML=`<b>${D.meta.contributors}</b>engineers`;
+  document.getElementById('p2').innerHTML=`<b>${(D.meta.total_commits/1000).toFixed(1)}k</b>commits`;
+  document.getElementById('p3').innerHTML=`<b>90</b>days`;
+  document.getElementById('foot').innerHTML=
+    `<b>Method.</b> One <b>git blame</b> at HEAD (${D.meta.head}) credits every surviving line to its author; a one-time import-graph scan scores each file's <b>centrality</b> — its afferent coupling, the percentile of how many files depend on it (most-depended file: ${comma(D.meta.maxdep)}). `+
+    `Impact = the sum, over an engineer's surviving lines, of the centrality of the file each lives in. Reverts and churn score zero (they don't survive); peripheral code scores near zero (nothing depends on it). `+
+    `<b>Limits.</b> blame credits moved code to the mover; centrality measures coupling, not cohesion; it is read at today's HEAD; non-code work (mentoring, design, review) is invisible to git.`;
+})();
+
+/* ---------- SCATTER (zoom + pan) ---------- */
+let view=null, SG=null, scatterBound=false, dragging=null;
+function scatter(){
+  const svg=document.getElementById('scatter');svg.innerHTML='';
+  const W=svg.clientWidth,H=svg.clientHeight,m={l:44,r:14,t:13,b:34};
+  const iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const xs=R.map(r=>r.centrality), ys=R.map(r=>r.surv), is=R.map(r=>r.impact);
+  const full={x0:Math.min(...xs)*0.86,x1:Math.max(...xs)*1.10,
+              ly0:Math.log(Math.max(30,Math.min(...ys)*0.6)),ly1:Math.log(Math.max(...ys)*1.9)};
+  if(!view) view={...full};
+  const {x0,x1,ly0,ly1}=view, imax=Math.max(...is);
+  const zoomed=Math.abs(x0-full.x0)>1e-6||Math.abs(x1-full.x1)>1e-6||Math.abs(ly0-full.ly0)>1e-4||Math.abs(ly1-full.ly1)>1e-4;
+  SG={m,iw,ih,full};
+  const X=v=>m.l+(v-x0)/(x1-x0)*iw;
+  const Y=v=>m.t+ih-(Math.log(v)-ly0)/(ly1-ly0)*ih;
+  const Rd=v=>4+Math.sqrt(v/imax)*9;
+  const vis=(cx,cy)=>cx>=m.l-1&&cx<=m.l+iw+1&&cy>=m.t-1&&cy<=m.t+ih+1;
+  const defs=el('defs',{},svg),cp=el('clipPath',{id:'plotclip'},defs);
+  el('rect',{x:m.l,y:m.t,width:iw,height:ih},cp);
+  const g=el('g',{'clip-path':'url(#plotclip)'},svg);
+  const MX=X(median(xs)), MY=Y(median(ys));
+  const qr=(a,b,c,d,f)=>{const A=Math.max(a,m.l),B=Math.max(b,m.t),C=Math.min(c,m.l+iw),Dd=Math.min(d,m.t+ih);if(C>A&&Dd>B)el('rect',{x:A,y:B,width:C-A,height:Dd-B,fill:f},g);};
+  qr(MX,m.t,m.l+iw,MY,'var(--green-tint)');
+  qr(m.l,m.t,MX,MY,'var(--neutral-tint)');
+  qr(MX,MY,m.l+iw,m.t+ih,'var(--amber-tint)');
+  if(MX>m.l&&MX<m.l+iw) el('line',{x1:MX,y1:m.t,x2:MX,y2:m.t+ih,class:'qsep'},g);
+  if(MY>m.t&&MY<m.t+ih) el('line',{x1:m.l,y1:MY,x2:m.l+iw,y2:MY,class:'qsep'},g);
+  if(!zoomed){const ql=(x,y,an,t)=>el('text',{x,y,class:'qlab','text-anchor':an},svg).textContent=t;
+    ql(m.l+iw-6,m.t+12,'end','High impact');ql(m.l+6,m.t+12,'start','High output');
+    ql(m.l+iw-6,m.t+ih-7,'end','High leverage');ql(m.l+6,m.t+ih-7,'start','Emerging');}
+  [100,300,1000,3000,10000,30000,90000,300000].forEach(t=>{const py=Y(t);if(py<m.t||py>m.t+ih)return;
+    el('text',{x:m.l-7,y:py+3,class:'ticktx','text-anchor':'end'},svg).textContent=fmt(t);});
+  for(let i=0;i<=4;i++){const v=x0+(x1-x0)*i/4;
+    el('text',{x:m.l+iw*i/4,y:m.t+ih+14,class:'ticktx','text-anchor':'middle'},svg).textContent=v.toFixed(2);}
+  el('text',{x:m.l+iw/2,y:H-3,class:'axlab','text-anchor':'middle'},svg).textContent='Centrality  →';
+  el('text',{x:12,y:m.t+ih/2,class:'axlab','text-anchor':'middle',transform:`rotate(-90 12 ${m.t+ih/2})`},svg).textContent='Surviving lines  →';
+  const dg=el('g',{'clip-path':'url(#plotclip)'},svg);
+  R.slice().reverse().forEach(r=>{const top=r.rank<=5,cx=X(r.centrality),cy=Y(r.surv);if(!vis(cx,cy))return;
+    const c=el('circle',{cx,cy,r:Rd(r.impact),class:'dot',
+      fill:top?'var(--amber)':'var(--green)','fill-opacity':r.id===sel?0.95:(top?0.78:0.30),
+      stroke:r.id===sel?'var(--ink)':(top?'var(--card)':'none'),'stroke-width':r.id===sel?2:(top?1:0)},dg);
+    c.addEventListener('mousemove',e=>{if(!dragging)showTip(`<span class="nmt">${r.name}</span>impact <b>${comma(r.impact)}</b> · <b>${comma(r.surv)}</b> surviving lines<br>centrality <b>${r.centrality.toFixed(2)}</b> · survival rate <b>${Math.round(r.rate*100)}%</b>`,e.clientX,e.clientY);});
+    c.addEventListener('mouseleave',hideTip);
+    c.addEventListener('click',()=>{if(!dragging)select(r.id);});});
+  const tops=R.filter(r=>r.rank<=5).map(r=>({r,cx:X(r.centrality),cy:Y(r.surv),rd:Rd(r.impact)})).filter(o=>vis(o.cx,o.cy)).sort((a,b)=>a.cy-b.cy);
+  let lastY=-99;
+  tops.forEach(o=>{
+    let ly=o.cy; if(ly-lastY<18) ly=lastY+18; lastY=ly;
+    const nm=first(o.r.name), w=nm.length*7+13;
+    let lx=o.cx+o.rd+10; if(lx+w>m.l+iw) lx=Math.max(m.l+2,o.cx-o.rd-10-w);
+    const toLeft=lx<o.cx, connX=toLeft?lx+w-6:lx-6;
+    el('line',{x1:o.cx,y1:o.cy,x2:connX,y2:ly-4,stroke:'var(--mut2)','stroke-width':1,'stroke-opacity':.5},dg);
+    el('rect',{x:lx-6,y:ly-13,width:w,height:18,rx:6,fill:'var(--card)','fill-opacity':.94,stroke:'var(--line)','stroke-width':1},dg);
+    el('text',{x:lx,y:ly,class:'dotlab'},dg).textContent=nm;});
+  if(zoomed){const rb=el('text',{x:m.l+2,y:m.t+11,class:'resetbtn'},svg);rb.textContent='⟲ reset zoom';
+    rb.addEventListener('click',()=>{view=null;scatter();});}
+  if(!scatterBound) bindScatter(svg);
+}
+function clampPan(full){const w=view.x1-view.x0,h=view.ly1-view.ly0;
+  if(view.x0<full.x0){view.x0=full.x0;view.x1=full.x0+w;} if(view.x1>full.x1){view.x1=full.x1;view.x0=full.x1-w;}
+  if(view.ly0<full.ly0){view.ly0=full.ly0;view.ly1=full.ly0+h;} if(view.ly1>full.ly1){view.ly1=full.ly1;view.ly0=full.ly1-h;}}
+function bindScatter(svg){scatterBound=true;
+  svg.addEventListener('wheel',e=>{e.preventDefault();const {m,iw,ih,full}=SG;const r=svg.getBoundingClientRect();
+    const cx=view.x0+(e.clientX-r.left-m.l)/iw*(view.x1-view.x0);
+    const cly=view.ly0+(m.t+ih-(e.clientY-r.top))/ih*(view.ly1-view.ly0);
+    const f=e.deltaY<0?0.84:1/0.84;
+    let nx0=cx-(cx-view.x0)*f,nx1=cx+(view.x1-cx)*f,ny0=cly-(cly-view.ly0)*f,ny1=cly+(view.ly1-cly)*f;
+    if(nx1-nx0>=full.x1-full.x0||ny1-ny0>=full.ly1-full.ly0){view={...full};scatter();return;}
+    if(nx1-nx0<(full.x1-full.x0)*0.035||ny1-ny0<(full.ly1-full.ly0)*0.06)return;
+    view={x0:nx0,x1:nx1,ly0:ny0,ly1:ny1};clampPan(full);scatter();},{passive:false});
+  svg.addEventListener('mousedown',e=>{dragging={px:e.clientX,py:e.clientY,v:{...view},moved:false};hideTip();});
+  window.addEventListener('mousemove',e=>{if(!dragging)return;const {iw,ih,full}=SG;
+    if(Math.abs(e.clientX-dragging.px)+Math.abs(e.clientY-dragging.py)>3)dragging.moved=true;
+    const dx=(e.clientX-dragging.px)/iw*(dragging.v.x1-dragging.v.x0);
+    const dly=-(e.clientY-dragging.py)/ih*(dragging.v.ly1-dragging.v.ly0);
+    view={x0:dragging.v.x0-dx,x1:dragging.v.x1-dx,ly0:dragging.v.ly0-dly,ly1:dragging.v.ly1-dly};
+    clampPan(full);scatter();});
+  window.addEventListener('mouseup',()=>{if(dragging)setTimeout(()=>dragging=null,0);});
+  svg.addEventListener('dblclick',()=>{view=null;scatter();});}
+
+/* ---------- LEADERBOARD ---------- */
+function leaderboard(){
+  const t=document.getElementById('lb');
+  t.innerHTML=`<colgroup><col class="c-rk"><col class="c-nm"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-imp"></colgroup>
+    <thead><tr><th class="l">#</th><th class="l">Engineer</th>
+    <th>Written</th><th>Pull<br>requests</th><th>Surviving<br>lines</th><th>Cen­tral­ity</th><th>Impact</th></tr></thead>
+    <tbody>${R.map(r=>`
+    <tr data-id="${r.id}" class="${r.id===sel?'sel':''}">
+      <td class="l rk ${r.rank<=5?'top':''}">${r.rank}</td>
+      <td class="l nm">${r.name}</td>
+      <td class="num muted">${comma(r.added)}</td>
+      <td class="num muted">${r.prs}</td>
+      <td class="num">${comma(r.surv)}</td>
+      <td class="num">${r.centrality.toFixed(2)}</td>
+      <td class="num imp">${comma(r.impact)}</td>
+    </tr>`).join('')}</tbody>`;
+  t.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',()=>select(tr.dataset.id)));
+}
+
+/* ---------- HISTOGRAM ---------- */
+function hist(){
+  const svg=document.getElementById('hist');svg.innerHTML='';
+  const W=svg.clientWidth,H=svg.clientHeight,m={l:30,r:12,t:10,b:26};
+  const iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const vals=R.map(r=>r.impact),max=Math.max(...vals),nb=30,bw=max/nb;
+  const bins=new Array(nb).fill(0),top5=new Set();
+  vals.forEach(v=>bins[Math.min(nb-1,Math.floor(v/bw))]++);
+  R.filter(r=>r.rank<=5).forEach(r=>top5.add(Math.min(nb-1,Math.floor(r.impact/bw))));
+  const cmax=Math.max(...bins),X=i=>m.l+i/nb*iw,BW=iw/nb,Y=c=>m.t+ih-(c/cmax)*ih;
+  [1,Math.round(cmax/2),cmax].forEach(c=>{el('text',{x:m.l-6,y:Y(c)+3,class:'ticktx','text-anchor':'end'},svg).textContent=c;
+    el('line',{x1:m.l,y1:Y(c),x2:m.l+iw,y2:Y(c),class:'grln'},svg);});
+  bins.forEach((c,i)=>{if(!c)return;
+    el('rect',{x:X(i)+1,y:Y(c),width:Math.max(1,BW-2),height:m.t+ih-Y(c),rx:2,
+      fill:top5.has(i)?'var(--amber)':'#c2bba8'},svg);});
+  el('text',{x:m.l+iw/2,y:H-3,class:'axlab','text-anchor':'middle'},svg).textContent='Impact score  →';
+  el('text',{x:m.l,y:m.t+ih+13,class:'ticktx'},svg).textContent='0';
+  el('text',{x:m.l+iw,y:m.t+ih+13,class:'ticktx','text-anchor':'end'},svg).textContent=fmt(Math.round(max));
+  el('text',{x:m.l+iw*0.58,y:m.t+9,class:'qlab',fill:'var(--amber)','text-anchor':'start'},svg).textContent='gold · top 5';
+}
+
+/* ---------- EVIDENCE ---------- */
+function detail(){
+  const r=byId(sel),d=document.getElementById('detail');
+  const arche=r.centrality>=0.46?'Central · high-coupling':(r.surv>=30000?'High-volume builder':'Focused contributor');
+  const central=r.centrality>=0.44;
+  const byCent=fileSort==='central';
+  const files=r.topfiles.slice().sort((a,b)=>byCent?(b.dep-a.dep||b.lines-a.lines):(b.lines-a.lines)).slice(0,3);
+  const maxf=Math.max(...files.map(f=>f.lines)),maxd=Math.max(...files.map(f=>f.dep),1);
+  d.innerHTML=`
+    <h3><span class="rnk">#${r.rank}</span> ${r.name} <span class="arche">${arche}</span></h3>
+    <p class="summary"><b class="g">${Math.round(r.rate*100)}%</b> of ${first(r.name)}'s code is still alive — <b>${comma(r.surv)}</b> surviving lines, ${central?'concentrated in <b>highly-central</b> files':'across the codebase'} (centrality <b>${r.centrality.toFixed(2)}</b>), for an impact of <b class="g">${comma(r.impact)}</b>.</p>
+    <div class="lblrow">
+      <span class="lbl">Files they authored</span>
+      <span class="sortctl"><span class="lab">Sort</span>
+        <span class="sortbtn ${byCent?'on':''}" onclick="setSort('central')">Centrality</span>
+        <span class="sortbtn ${byCent?'':'on'}" onclick="setSort('surviving')">Surviving</span>
+      </span>
+    </div>
+    <div>${files.map(f=>`
+      <div class="frow">
+        <div class="fn">
+          <div class="f1">${f.short.split('/').pop()}</div>
+          <div class="f2">${f.area} · <span class="${byCent?'hot':''}">depended on by ${comma(f.dep)} files</span></div>
+        </div>
+        <div class="r">
+          <span class="fbar" style="width:${Math.max(10,(byCent?f.dep/maxd:f.lines/maxf)*70)}px"></span>
+          <span class="v ${byCent?'':'hot'}"><b>${comma(f.lines)}</b> lines</span>
+        </div>
+      </div>`).join('')}</div>`;
+}
+
+function select(id){sel=id;scatter();leaderboard();hist();detail();
+  const tr=document.querySelector(`tr[data-id="${id}"]`);tr&&tr.scrollIntoView({block:'nearest'});}
+function renderAll(){scatter();leaderboard();hist();detail();}
+window.addEventListener('load',()=>setTimeout(renderAll,60));
+renderAll();
+window.addEventListener('resize',()=>{scatter();hist();});
+</script>
+</body>
+</html>
